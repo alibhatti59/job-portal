@@ -1,0 +1,86 @@
+from typing import Literal
+
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from datetime import datetime
+
+
+class CriterionIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    weight: int = Field(ge=1, le=5)
+
+
+class CriterionOut(CriterionIn):
+    id: int
+    model_config = {"from_attributes": True}
+
+
+class JobCreate(BaseModel):
+    title: str = Field(min_length=5, max_length=200)
+    description: str = Field(min_length=20)
+    job_type: Literal["internship", "full-time", "part-time", "contract", "gig"] = "internship"
+    location: str = Field(default="Remote", max_length=100)
+    task_brief: str = Field(min_length=30)
+    criteria: list[CriterionIn] = Field(min_length=2, max_length=6)
+
+    @field_validator("criteria")
+    @classmethod
+    def unique_names(cls, v):
+        names = [c.name.strip().lower() for c in v]
+        if len(names) != len(set(names)):
+            raise ValueError("Rubric criteria names must be unique")
+        return v
+
+
+class JobOut(BaseModel):
+    id: int
+    title: str
+    description: str
+    job_type: str
+    location: str
+    task_brief: str
+    status: str
+    company_name: str
+    created_at: datetime
+    criteria: list[CriterionOut]
+
+    model_config = {"from_attributes": True}
+
+
+class JobPage(BaseModel):
+    items: list[JobOut]
+    total: int
+    page: int
+    pages: int
+
+
+class StatusIn(BaseModel):
+    status: Literal["open", "closed"]
+
+
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=72)
+    role: Literal["student", "company"]
+    company_name: str | None = Field(default=None, max_length=150)
+
+    @field_validator("name", "company_name")
+    @classmethod
+    def strip(cls, v):
+        return v.strip() if v else v
+
+
+class UserOut(BaseModel):
+    id: int
+    name: str
+    email: EmailStr
+    role: str
+
+    model_config = {"from_attributes": True}
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
