@@ -13,6 +13,12 @@ export function AuthProvider({ children }) {
     api('/auth/me').then(setUser).catch(() => setToken(null)).finally(() => setLoading(false))
   }, [])
 
+  useEffect(() => {
+    const onExpired = () => setUser(null)
+    window.addEventListener('auth-expired', onExpired)
+    return () => window.removeEventListener('auth-expired', onExpired)
+  }, [])
+
   const login = async (email, password) => {
     const data = await api('/auth/login', { method: 'POST', form: { username: email, password } })
     setToken(data.access_token)

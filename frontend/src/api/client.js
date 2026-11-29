@@ -37,6 +37,11 @@ export async function api(path, { method = 'GET', body, form, onWaking } = {}) {
 
   const data = res.status === 204 ? null : await res.json().catch(() => null)
   if (!res.ok) {
+    // expired or invalid token: log the user out everywhere
+    if (res.status === 401 && token && path !== '/auth/login') {
+      setToken(null)
+      window.dispatchEvent(new Event('auth-expired'))
+    }
     const first = data?.errors?.[0]
     const msg = first ? `${first.field}: ${first.message}` : (typeof data?.detail === 'string' ? data.detail : 'Something went wrong')
     const err = new Error(msg)
