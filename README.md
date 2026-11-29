@@ -186,6 +186,4 @@ job-portal/
 
 **Ali Hassnain Bhatti**  
 GitHub: https://github.com/alibhatti59  
-LinkedIn: add your profile link
-
-Built during the GIST Remote Internship 2026. Thanks to the GIST team and coordinator Zaid Hussain Dahar.
+LinkedIn: https://www.linkedin.com/in/ali-hassnain-bhatti-1a0506312/
