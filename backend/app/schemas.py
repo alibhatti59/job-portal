@@ -84,3 +84,31 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+# ---------- applications ----------
+class ApplyIn(BaseModel):
+    submission_text: str = Field(min_length=30, max_length=10000)
+    submission_url: str | None = Field(default=None, max_length=500)
+
+    @field_validator("submission_url")
+    @classmethod
+    def check_url(cls, v):
+        if not v:
+            return None
+        v = v.strip()
+        if not v.startswith(("http://", "https://")):
+            raise ValueError("Link must start with http:// or https://")
+        return v
+
+
+class ScoreItem(BaseModel):
+    criterion_id: int
+    value: int = Field(ge=1, le=5)
+
+
+class ScoreIn(BaseModel):
+    scores: list[ScoreItem] = Field(min_length=1)
+
+
+class FeedbackIn(BaseModel):
+    feedback: str = Field(min_length=10, max_length=2000)

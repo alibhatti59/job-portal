@@ -5,10 +5,7 @@ from fastapi.responses import JSONResponse
 
 from .config import settings
 from .database import Base, engine
-from .routers import auth
-
-from .routers import admin, auth, jobs
-
+from .routers import admin, applications, auth, jobs, profiles
 
 Base.metadata.create_all(bind=engine)
 
@@ -29,11 +26,17 @@ async def validation_handler(request: Request, exc: RequestValidationError):
               for e in exc.errors()]
     return JSONResponse(status_code=422, content={"detail": "Validation failed", "errors": errors})
 
+@app.get("/")
+def root():
+    return {"app": "ProofBoard API", "docs": "/docs", "health": "/health"}
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
+
 app.include_router(auth.router)
 app.include_router(jobs.router)
 app.include_router(admin.router)
+app.include_router(applications.router)
+app.include_router(profiles.router)
