@@ -5,15 +5,18 @@ from fastapi.responses import JSONResponse
 
 from .config import settings
 from .database import Base, engine
-from .routers import admin, applications, auth, jobs, profiles
+from .migrate import ensure_columns
+from .routers import admin, applications, auth, jobs, profiles, public
 
 Base.metadata.create_all(bind=engine)
+ensure_columns(engine)  # add new columns to databases created by an older version
 
 app = FastAPI(title="ProofBoard API", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
+    allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -26,9 +29,6 @@ async def validation_handler(request: Request, exc: RequestValidationError):
               for e in exc.errors()]
     return JSONResponse(status_code=422, content={"detail": "Validation failed", "errors": errors})
 
-@app.get("/")
-def root():
-    return {"app": "ProofBoard API", "docs": "/docs", "health": "/health"}
 
 @app.get("/health")
 def health():
@@ -40,3 +40,4 @@ app.include_router(jobs.router)
 app.include_router(admin.router)
 app.include_router(applications.router)
 app.include_router(profiles.router)
+app.include_router(public.router)

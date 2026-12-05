@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import Avatar from '../components/Avatar'
 import ErrorBanner from '../components/ErrorBanner'
+import ResponseBadge from '../components/ResponseBadge'
 import Spinner from '../components/Spinner'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 import useApi from '../hooks/useApi'
 
 function ApplyForm({ jobId }) {
+  const toast = useToast()
   const [text, setText] = useState('')
   const [url, setUrl] = useState('')
   const [error, setError] = useState('')
@@ -22,6 +26,7 @@ function ApplyForm({ jobId }) {
       const body = { submission_text: text }
       if (url.trim()) body.submission_url = url.trim()
       setDone(await api(`/jobs/${jobId}/apply`, { method: 'POST', body }))
+      toast.success('Work submitted')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -48,7 +53,7 @@ function ApplyForm({ jobId }) {
       <div>
         <label className="label" htmlFor="work">Your answer</label>
         <textarea id="work" rows={8} maxLength={10000} className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste your solution or explain what you built" />
-        <p className="mt-1 text-xs text-stone-500">{text.length}/10000. Do not put your name in here, the review is blind.</p>
+        <p className="mt-1 text-xs text-stone-500">{text.length}/10000. Reviewers cannot see your name, email, phone number or links: we hide them automatically. Put a link to your work in the field below.</p>
       </div>
       <div>
         <label className="label" htmlFor="url">Link to your work (optional)</label>
@@ -70,11 +75,18 @@ export default function JobDetail() {
   return (
     <div className="space-y-6 py-4">
       <Link to="/jobs" className="text-sm text-brand underline">&larr; All jobs</Link>
-      <div>
-        <h1 className="text-3xl font-bold">{job.title}</h1>
-        <p className="mt-1 text-stone-600">
-          {job.company_name} &middot; {job.location} &middot; <span className="capitalize">{job.job_type}</span>
-        </p>
+      <div className="flex gap-4">
+        <Avatar name={job.company_name} size="h-14 w-14 text-lg" />
+        <div>
+          <h1 className="text-3xl font-bold">{job.title}</h1>
+          <p className="mt-1 text-stone-600">
+            {job.company_name} &middot; {job.location} &middot; <span className="capitalize">{job.job_type}</span>
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-stone-500">
+            <ResponseBadge rate={job.response_rate} days={job.avg_response_days} />
+            <span>{job.applicant_count} applicant{job.applicant_count === 1 ? '' : 's'} so far</span>
+          </div>
+        </div>
       </div>
 
       <section className="card">

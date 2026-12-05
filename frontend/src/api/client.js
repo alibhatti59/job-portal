@@ -1,4 +1,7 @@
-const BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+const BASE = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? 'https://job-portal-vrkv.onrender.com' : 'http://127.0.0.1:8000')
+).replace(/\/+$/, '')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 export const getToken = () => {

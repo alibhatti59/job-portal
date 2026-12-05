@@ -2,10 +2,13 @@
 
 > A blind hiring portal where nobody sees your name until you have proven your skill.
 
-**Live demo:** https://job-portal-ali-bhatti1.vercel.app/ 
+[![CI](https://github.com/alibhatti59/job-portal/actions/workflows/ci.yml/badge.svg)](https://github.com/alibhatti59/job-portal/actions/workflows/ci.yml)
 
-**API docs:** https://job-portal-vrkv.onrender.com  
+**Live demo:** https://YOUR-APP.vercel.app  
+**API docs:** https://YOUR-API.onrender.com/docs  
 *(The API runs on a free tier and sleeps when idle. The first request can take up to a minute.)*
+
+Built for the **Global Institute of Science & Technology (GIST) 4-Week Remote Internship**, Full-Stack Web Development, **Task 4: Production-Ready Full-Stack Application**.
 
 ![Home page](docs/screenshots/home.png)
 
@@ -32,6 +35,13 @@ Work that gets shortlisted appears on a public **Proof Profile**, so a student's
 | **Company** | Post a job with a task and weighted rubric (2 to 6 criteria), review applicants blind, score each criterion, shortlist (reveals identity), reject with required feedback, hire, close a job |
 | **Admin** | Approve or reject new listings, deactivate or reactivate users, see platform stats |
 
+**What makes it different**
+- **Truly blind review:** names, emails, phone numbers, handles and links are masked automatically in submissions until a candidate is shortlisted
+- **Responsiveness score:** every job shows how often its company replies to applicants and how fast, which is possible because feedback is mandatory
+- **Score breakdown:** candidates see their score per criterion with the reviewer's comments, and the Proof Profile draws a skill radar chart from real scores
+- **Rubric templates** for writing, coding, design and data tasks
+- Dark mode, toast notifications and skeleton loaders
+
 **Engineering highlights**
 - JWT authentication with bcrypt password hashing and role-based route guards (backend and frontend)
 - REST API with Pydantic validation and consistent JSON error responses
@@ -39,7 +49,7 @@ Work that gets shortlisted appears on a public **Proof Profile**, so a student's
 - Business rules enforced on the server: one application per student per job, every criterion scored before shortlisting, only shortlisted candidates can be hired, identity hidden until shortlisting
 - Loading, empty and error states on every page, plus a "waking up the server" state for sleeping free hosting
 - Responsive UI with a mobile menu
-- Automated tests for the full blind-review flow and the auth rules
+- Automated tests for the blind-review flow, redaction, response stats and auth rules, run on every push by GitHub Actions
 
 ## Screenshots
 
@@ -88,6 +98,7 @@ users --+-- companies -- jobs --+-- criteria (rubric)
 | Review | `GET /jobs/{id}/applications` (anonymous, ranked) | Company |
 | Review | `POST /applications/{id}/score`, `PATCH .../shortlist`, `PATCH .../reject`, `PATCH .../hire` | Company |
 | Profile | `GET /profiles/{user_id}` | Public |
+| Public | `GET /stats` (home page numbers) | Public |
 | Admin | `GET /admin/jobs/pending`, `PATCH /admin/jobs/{id}/status`, `GET /admin/stats`, `GET /admin/users`, `PATCH /admin/users/{id}/active` | Admin |
 
 Interactive documentation is generated automatically at `/docs`.
@@ -122,7 +133,7 @@ uvicorn app.main:app --reload   # API at http://127.0.0.1:8000/docs
 pytest                          # run the tests
 ```
 
-The demo data creates `company@demo.com` and three students, all with the password `Demo12345!`. Change or remove them before any real use.
+The demo data creates `company@demo.com`, `company2@demo.com` and three students (`student1@demo.com` to `student3@demo.com`), all with the password `Demo12345!`. The login page has "Demo student" and "Demo company" buttons that use them. Set `VITE_DEMO_LOGIN=false` on the frontend to hide the buttons, and remove the demo accounts before real use.
 
 ### 2. Frontend
 
@@ -180,10 +191,13 @@ job-portal/
 - Email notifications when an application changes status
 - File uploads for submissions
 - Multiple reviewers per company with score averaging
+- Apply-by deadlines and applicant limits
 - Rate limiting and refresh tokens
 
 ## Author
 
 **Ali Hassnain Bhatti**  
 GitHub: https://github.com/alibhatti59  
-LinkedIn: https://www.linkedin.com/in/ali-hassnain-bhatti-1a0506312/
+LinkedIn: add your profile link
+
+Built during the GIST Remote Internship 2026. Thanks to the GIST team and coordinator Zaid Hussain Dahar.

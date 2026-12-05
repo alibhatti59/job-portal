@@ -1,18 +1,24 @@
 import { useState } from 'react'
 
-// criteria: [{id, name, weight}]; initial: {criterionName: value | null}
-export default function ScoreForm({ criteria, initial, onSave, busy }) {
+// criteria: [{id, name, weight}]
+// initial: {criterionName: value | null}, initialComments: {criterionName: text | null}
+export default function ScoreForm({ criteria, initial, initialComments, onSave, busy }) {
   const [values, setValues] = useState(() =>
-    Object.fromEntries(criteria.map((c) => [c.id, initial?.[c.name] ?? 3]))
-  )
+    Object.fromEntries(criteria.map((c) => [c.id, initial?.[c.name] ?? 3])))
+  const [comments, setComments] = useState(() =>
+    Object.fromEntries(criteria.map((c) => [c.id, initialComments?.[c.name] ?? ''])))
 
   const submit = (e) => {
     e.preventDefault()
-    onSave(criteria.map((c) => ({ criterion_id: c.id, value: values[c.id] })))
+    onSave(criteria.map((c) => ({
+      criterion_id: c.id,
+      value: values[c.id],
+      comment: comments[c.id].trim() || null,
+    })))
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-lg bg-stone-50 p-4">
+    <form onSubmit={submit} className="space-y-4 rounded-lg bg-stone-50 p-4">
       {criteria.map((c) => (
         <div key={c.id}>
           <div className="flex items-center justify-between text-sm">
@@ -30,6 +36,14 @@ export default function ScoreForm({ criteria, initial, onSave, busy }) {
             value={values[c.id]}
             onChange={(e) => setValues({ ...values, [c.id]: Number(e.target.value) })}
             className="w-full accent-brand"
+          />
+          <input
+            className="input mt-1"
+            maxLength={500}
+            placeholder="Optional comment the candidate will see"
+            aria-label={`Comment for ${c.name}`}
+            value={comments[c.id]}
+            onChange={(e) => setComments({ ...comments, [c.id]: e.target.value })}
           />
         </div>
       ))}

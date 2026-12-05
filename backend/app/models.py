@@ -95,6 +95,8 @@ class Application(Base):
     identity_revealed: Mapped[bool] = mapped_column(Boolean, default=False)
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # set the first time the company shortlists or rejects (drives the response-time stat)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     job: Mapped[Job] = relationship()
     student: Mapped[User] = relationship()
@@ -108,3 +110,4 @@ class Score(Base):
     application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"))
     criterion_id: Mapped[int] = mapped_column(ForeignKey("criteria.id"))
     value: Mapped[int] = mapped_column(Integer)  # 1 to 5
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -43,6 +43,10 @@ class JobOut(BaseModel):
     company_name: str
     created_at: datetime
     criteria: list[CriterionOut]
+    # filled in by the jobs router (not database columns)
+    applicant_count: int = 0
+    response_rate: int | None = None        # % of this company's applicants who got a decision
+    avg_response_days: float | None = None  # average days until a decision
 
     model_config = {"from_attributes": True}
 
@@ -104,6 +108,7 @@ class ApplyIn(BaseModel):
 class ScoreItem(BaseModel):
     criterion_id: int
     value: int = Field(ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=500)
 
 
 class ScoreIn(BaseModel):

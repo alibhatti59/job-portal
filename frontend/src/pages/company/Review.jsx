@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api/client'
 import ErrorBanner from '../../components/ErrorBanner'
+import ScoreBars from '../../components/ScoreBars'
 import ScoreForm from '../../components/ScoreForm'
 import Spinner from '../../components/Spinner'
 import StatusBadge from '../../components/StatusBadge'
+import { useToast } from '../../context/ToastContext'
 import useApi from '../../hooks/useApi'
 
 // same order as the API: scored first (highest first), unscored last (oldest first)
@@ -15,19 +17,21 @@ const rank = (items) =>
     new Date(a.created_at) - new Date(b.created_at))
 
 function Candidate({ item, criteria, position, onChange }) {
+  const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [scoring, setScoring] = useState(false)
   const [rejecting, setRejecting] = useState(false)
   const [feedback, setFeedback] = useState('')
 
-  const run = async (fn) => {
+  const run = async (fn, success) => {
     setBusy(true)
     setError('')
     try {
       onChange(await fn())
       setScoring(false)
       setRejecting(false)
+      toast.success(success)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -37,15 +41,18 @@ function Candidate({ item, criteria, position, onChange }) {
 
   const call = (path, method, body) => () => api(`/applications/${item.id}/${path}`, { method, body })
   const canScore = item.status === 'submitted' || item.status === 'shortlisted'
+  const breakdown = criteria.map((c) => ({
+    name: c.name, weight: c.weight, value: item.scores[c.name], comment: item.comments?.[c.name],
+  }))
 
   const shortlist = () => {
     if (!window.confirm('Shortlisting reveals this candidate\'s name and email and cannot be undone. Continue?')) return
-    run(call('shortlist', 'PATCH'))
+    run(call('shortlist', 'PATCH'), 'Shortlisted. Identity revealed.')
   }
   const reject = (e) => {
     e.preventDefault()
     if (feedback.trim().length < 10) return setError('Feedback must be at least 10 characters')
-    run(call('reject', 'PATCH', { feedback }))
+    run(call('reject', 'PATCH', { feedback }), 'Rejected. Feedback sent to the candidate.')
   }
 
   return (
@@ -69,15 +76,18 @@ function Candidate({ item, criteria, position, onChange }) {
       </div>
 
       <p className="whitespace-pre-line rounded-lg bg-stone-50 p-3 text-sm text-stone-800">{item.submission_text}</p>
+      {!item.identity_revealed && item.redactions > 0 && (
+        <p className="text-xs text-stone-500">
+          &#128274; {item.redactions} identifying detail{item.redactions === 1 ? ' was' : 's were'} hidden automatically (names, emails, phone numbers or links).
+        </p>
+      )}
       {item.submission_url && (
         <a href={item.submission_url} target="_blank" rel="noreferrer noopener" className="inline-block text-sm text-brand underline">
           Open linked work
         </a>
       )}
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600">
-        {criteria.map((c) => <span key={c.id}>{c.name}: <strong>{item.scores[c.name] ?? '-'}</strong></span>)}
-      </div>
+      {!scoring && <ScoreBars items={breakdown} compact />}
 
       <ErrorBanner message={error} />
 
@@ -86,8 +96,8 @@ function Candidate({ item, criteria, position, onChange }) {
       )}
 
       {scoring && (
-        <ScoreForm criteria={criteria} initial={item.scores} busy={busy}
-          onSave={(scores) => run(call('score', 'POST', { scores }))} />
+        <ScoreForm criteria={criteria} initial={item.scores} initialComments={item.comments} busy={busy}
+          onSave={(scores) => run(call('score', 'POST', { scores }), 'Scores saved')} />
       )}
 
       {rejecting && (
@@ -112,7 +122,7 @@ function Candidate({ item, criteria, position, onChange }) {
             </button>
           )}
           {item.status === 'shortlisted' && (
-            <button className="btn-primary" disabled={busy} onClick={() => run(call('hire', 'PATCH'))}>Hire</button>
+            <button className="btn-primary" disabled={busy} onClick={() => run(call('hire', 'PATCH'), 'Marked as hired')}>Hire</button>
           )}
           {(item.status === 'submitted' || item.status === 'shortlisted') && (
             <button className="btn-outline text-red-700" onClick={() => setRejecting(true)}>Reject</button>
@@ -135,6 +145,14 @@ export default function Review() {
   if (loading) return <Spinner waking={waking} />
   if (error) return <div className="space-y-4 py-6"><ErrorBanner message={error} /><Link to="/company/jobs" className="text-brand underline">Back to my jobs</Link></div>
 
+  const count = (fn) => items.filter(fn).length
+  const summary = [
+    ['Submissions', items.length],
+    ['Scored', count((i) => i.score != null)],
+    ['Shortlisted', count((i) => i.status === 'shortlisted' || i.status === 'hired')],
+    ['Rejected', count((i) => i.status === 'rejected')],
+  ]
+
   let position = 0
   return (
     <div className="space-y-6 py-4">
@@ -142,13 +160,23 @@ export default function Review() {
       <div>
         <h1 className="text-3xl font-bold">{data.title}</h1>
         <p className="mt-1 text-stone-600">
-          Blind review: names stay hidden until you shortlist. Candidates are ranked by weighted score.
+          Blind review: names and contact details stay hidden until you shortlist. Candidates are ranked by weighted score.
         </p>
         <p className="mt-2 text-xs text-stone-500">
           Rubric: {data.criteria.map((c) => `${c.name} (x${c.weight})`).join(', ')}
         </p>
       </div>
-      {items.length === 0 && <div className="card text-center text-stone-600">No submissions yet.</div>}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {summary.map(([label, n]) => (
+          <div key={label} className="card py-3 text-center">
+            <p className="font-display text-2xl font-bold text-brand">{n}</p>
+            <p className="text-xs text-stone-600">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      {items.length === 0 && <div className="card py-10 text-center text-stone-600">No submissions yet.</div>}
       <div className="space-y-4">
         {items.map((item) => (
           <Candidate key={item.id} item={item} criteria={data.criteria}

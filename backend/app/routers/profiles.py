@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
 from ..models import AppStatus, Application, Job, Role, User
-from .applications import weighted_score
+from .applications import breakdown, weighted_score
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
 
@@ -30,6 +30,8 @@ def proof_profile(user_id: int, db: Session = Depends(get_db)):
             "job_title": a.job.title,
             "company": a.job.company.name,
             "score": weighted_score(a, a.job.criteria),
+            "breakdown": [{"name": b["name"], "weight": b["weight"], "value": b["value"]}
+                          for b in breakdown(a, a.job.criteria)],
             "status": a.status.value,
             "submission_text": a.submission_text,
             "submission_url": a.submission_url,

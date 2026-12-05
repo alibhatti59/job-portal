@@ -3,6 +3,7 @@ import { api } from '../../api/client'
 import ErrorBanner from '../../components/ErrorBanner'
 import Spinner from '../../components/Spinner'
 import StatusBadge from '../../components/StatusBadge'
+import { useToast } from '../../context/ToastContext'
 import useApi from '../../hooks/useApi'
 
 const STAT_LABELS = [
@@ -14,20 +15,22 @@ export default function Dashboard() {
   const stats = useApi('/admin/stats')
   const pending = useApi('/admin/jobs/pending')
   const users = useApi('/admin/users')
+  const toast = useToast()
   const [error, setError] = useState('')
 
-  const act = async (fn) => {
+  const act = async (fn, success) => {
     setError('')
     try {
       await fn()
+      toast.success(success)
       stats.reload(); pending.reload(); users.reload()
     } catch (err) {
       setError(err.message)
     }
   }
 
-  const setJob = (id, status) => act(() => api(`/admin/jobs/${id}/status`, { method: 'PATCH', body: { status } }))
-  const setActive = (id, active) => act(() => api(`/admin/users/${id}/active?active=${active}`, { method: 'PATCH' }))
+  const setJob = (id, status) => act(() => api(`/admin/jobs/${id}/status`, { method: 'PATCH', body: { status } }), status === 'open' ? 'Job approved' : 'Job rejected')
+  const setActive = (id, active) => act(() => api(`/admin/users/${id}/active?active=${active}`, { method: 'PATCH' }), active ? 'User activated' : 'User deactivated')
 
   if (stats.loading && !stats.data) return <Spinner waking={stats.waking} />
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import ThemeToggle from './ThemeToggle'
 
 const link = ({ isActive }) =>
   `rounded px-2 py-1 transition ${isActive ? 'bg-brand-soft text-brand' : 'text-stone-700 hover:text-brand'}`
@@ -40,6 +41,7 @@ export default function Navbar() {
             </>
           )}
           {user?.role === 'admin' && <NavLink to="/admin" className={link}>Admin</NavLink>}
+          <ThemeToggle />
           {user ? (
             <>
               <span className="hidden text-stone-500 lg:inline">{user.name}</span>

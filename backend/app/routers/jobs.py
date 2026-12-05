@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..auth import require_roles
 from ..database import get_db
-from ..models import Company, Criterion, Job, JobStatus, Role, User
+from ..models import (AppStatus, Application, Company, Criterion, Job, JobStatus,
+                      Role, User)
 from ..schemas import JobCreate, JobOut, JobPage
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -17,6 +18,38 @@ def my_company(db: Session, user: User) -> Company:
     if not company:
         raise HTTPException(404, "Company profile not found")
     return company
+
+
+def attach_stats(db: Session, jobs: list[Job]) -> list[Job]:
+    """Add applicant counts and the company's responsiveness to each job (not stored in the DB)."""
+    if not jobs:
+        return jobs
+    counts = dict(db.execute(
+        select(Application.job_id, func.count()).where(
+            Application.job_id.in_([j.id for j in jobs])).group_by(Application.job_id)).all())
+    rows = db.execute(
+        select(Job.company_id, Application.status, Application.created_at, Application.decided_at)
+        .select_from(Job)
+        .join(Application, Application.job_id == Job.id)
+        .where(Job.company_id.in_({j.company_id for j in jobs}))).all()
+    agg: dict[int, dict] = {}
+    for company_id, status, created, decided in rows:
+        a = agg.setdefault(company_id, {"total": 0, "decided": 0, "days": []})
+        a["total"] += 1
+        if status != AppStatus.submitted:
+            a["decided"] += 1
+            if decided and created:
+                try:
+                    a["days"].append(max(0.0, (decided - created).total_seconds()) / 86400)
+                except TypeError:  # naive vs aware datetimes: skip this sample
+                    pass
+    for j in jobs:
+        a = agg.get(j.company_id)
+        j.applicant_count = counts.get(j.id, 0)
+        j.response_rate = round(100 * a["decided"] / a["total"]) if a and a["total"] else None
+        j.avg_response_days = (round(sum(a["days"]) / len(a["days"]), 1)
+                               if a and a["days"] else None)
+    return jobs
 
 
 @router.get("", response_model=JobPage)
@@ -44,6 +77,7 @@ def list_jobs(
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
+    attach_stats(db, list(items))
     return {"items": items, "total": total, "page": page,
             "pages": max(1, math.ceil(total / page_size))}
 
@@ -52,8 +86,9 @@ def list_jobs(
 @router.get("/mine", response_model=list[JobOut])
 def my_jobs(user: User = Depends(require_roles(Role.company)), db: Session = Depends(get_db)):
     company = my_company(db, user)
-    return db.scalars(select(Job).where(Job.company_id == company.id)
+    jobs = db.scalars(select(Job).where(Job.company_id == company.id)
                       .order_by(Job.created_at.desc())).all()
+    return attach_stats(db, list(jobs))
 
 
 @router.get("/{job_id}", response_model=JobOut)
@@ -61,6 +96,7 @@ def get_job(job_id: int, db: Session = Depends(get_db)):
     job = db.get(Job, job_id)
     if not job or job.status != JobStatus.open:
         raise HTTPException(404, "Job not found")
+    attach_stats(db, [job])
     return job
 
 

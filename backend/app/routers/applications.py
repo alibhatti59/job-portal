@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session, selectinload
 from ..auth import require_roles
 from ..database import get_db
 from ..models import (AppStatus, Application, Company, Job, JobStatus, Role,
-                      Score, User)
+                      Score, User, now)
+from ..redact import redact
 from ..schemas import ApplyIn, FeedbackIn, ScoreIn
 
 router = APIRouter(tags=["applications"])
@@ -23,17 +24,41 @@ def weighted_score(app: Application, criteria) -> float | None:
     return round(sum(by_id[c.id] * c.weight for c in criteria) / total, 2)
 
 
+def breakdown(app: Application, criteria) -> list[dict]:
+    """Per-criterion scores with the reviewer's comment."""
+    by_id = {s.criterion_id: s for s in app.scores}
+    return [{
+        "name": c.name,
+        "weight": c.weight,
+        "value": by_id[c.id].value if c.id in by_id else None,
+        "comment": by_id[c.id].comment if c.id in by_id else None,
+    } for c in criteria]
+
+
+def mark_decided(app: Application) -> None:
+    if app.decided_at is None:
+        app.decided_at = now()
+
+
 def review_view(app: Application, criteria) -> dict:
     by_id = {s.criterion_id: s.value for s in app.scores}
+    comments = {s.criterion_id: s.comment for s in app.scores}
+    # Blind review: strip emails, links, phone numbers and the candidate's own name
+    if app.identity_revealed:
+        text, hidden = app.submission_text, 0
+    else:
+        text, hidden = redact(app.submission_text, app.student.name)
     data = {
         "id": app.id,
         "alias": app.alias,
-        "submission_text": app.submission_text,
+        "submission_text": text,
+        "redactions": hidden,
         "submission_url": app.submission_url,
         "status": app.status.value,
         "feedback": app.feedback,
         "score": weighted_score(app, criteria),
         "scores": {c.name: by_id.get(c.id) for c in criteria},
+        "comments": {c.name: comments.get(c.id) for c in criteria},
         "identity_revealed": app.identity_revealed,
         "created_at": app.created_at,
     }
@@ -88,18 +113,27 @@ def apply(job_id: int, data: ApplyIn,
 def my_applications(user: User = Depends(require_roles(Role.student)),
                     db: Session = Depends(get_db)):
     apps = db.scalars(select(Application).where(Application.student_id == user.id)
-                      .options(selectinload(Application.job).selectinload(Job.company))
+                      .options(selectinload(Application.job).selectinload(Job.company),
+                               selectinload(Application.job).selectinload(Job.criteria),
+                               selectinload(Application.scores))
                       .order_by(Application.created_at.desc())).all()
-    return [{
-        "id": a.id,
-        "job_id": a.job_id,
-        "job_title": a.job.title,
-        "company": a.job.company.name,
-        "alias": a.alias,
-        "status": a.status.value,
-        "feedback": a.feedback,
-        "created_at": a.created_at,
-    } for a in apps]
+    out = []
+    for a in apps:
+        decided = a.status != AppStatus.submitted
+        out.append({
+            "id": a.id,
+            "job_id": a.job_id,
+            "job_title": a.job.title,
+            "company": a.job.company.name,
+            "alias": a.alias,
+            "status": a.status.value,
+            "feedback": a.feedback,
+            "created_at": a.created_at,
+            # scores and comments are shared with the student once the company has decided
+            "score": weighted_score(a, a.job.criteria) if decided else None,
+            "breakdown": breakdown(a, a.job.criteria) if decided else [],
+        })
+    return out
 
 
 # ---------- company: blind review ----------
@@ -130,10 +164,13 @@ def score_application(app_id: int, data: ScoreIn,
     for item in data.scores:
         if item.criterion_id not in criteria:
             raise HTTPException(422, f"Criterion {item.criterion_id} does not belong to this job")
+        comment = (item.comment or "").strip() or None
         if item.criterion_id in existing:
             existing[item.criterion_id].value = item.value
+            existing[item.criterion_id].comment = comment
         else:
-            app.scores.append(Score(criterion_id=item.criterion_id, value=item.value))
+            app.scores.append(Score(criterion_id=item.criterion_id, value=item.value,
+                                    comment=comment))
     db.commit()
     db.refresh(app)
     return review_view(app, app.job.criteria)
@@ -149,6 +186,7 @@ def shortlist(app_id: int, user: User = Depends(require_roles(Role.company)),
         raise HTTPException(409, "Score every rubric criterion before shortlisting")
     app.status = AppStatus.shortlisted
     app.identity_revealed = True  # blind review ends here
+    mark_decided(app)
     db.commit()
     db.refresh(app)
     return review_view(app, app.job.criteria)
@@ -163,6 +201,7 @@ def reject(app_id: int, data: FeedbackIn,
         raise HTTPException(409, f"Application is already {app.status.value}")
     app.status = AppStatus.rejected
     app.feedback = data.feedback.strip()  # feedback is mandatory
+    mark_decided(app)
     db.commit()
     db.refresh(app)
     return review_view(app, app.job.criteria)

@@ -5,6 +5,7 @@
 @layer base {
   body { @apply bg-paper font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display; }
+  :focus-visible { @apply outline-none ring-2 ring-brand/60 ring-offset-2 ring-offset-paper; }
 }
 
 @layer components {
@@ -17,3 +18,47 @@
   .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
   .badge { @apply inline-block rounded-full px-2.5 py-0.5 text-xs font-medium; }
 }
+
+/* toast entrance */
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.toast { animation: toast-in .2s ease-out; }
+
+/* gentle page entrance */
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+main > * { animation: fade-up .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { main > *, .toast { animation: none; } }
+
+/* ---------- dark theme (toggled by the .dark class on <html>) ---------- */
+.dark body { background-color: #121615; color: #ECEFEC; }
+.dark :focus-visible { --tw-ring-offset-color: #121615; }
+.dark .bg-paper\/90 { background-color: rgb(18 22 21 / .9); }
+.dark .bg-paper { background-color: #121615; }
+.dark .bg-white, .dark .card, .dark .input { background-color: #1B2120; }
+.dark .bg-stone-50 { background-color: #232A28; }
+.dark .bg-stone-100 { background-color: #2A322F; }
+.dark .bg-stone-200 { background-color: #343D3A; }
+.dark .hover\:bg-stone-50:hover, .dark .hover\:bg-stone-100:hover { background-color: #2A322F; }
+.dark .border-stone-200, .dark .border-stone-300, .dark .card, .dark .input { border-color: #323B38; }
+.dark .text-stone-500 { color: #9AA5A0; }
+.dark .text-stone-600 { color: #B3BDB8; }
+.dark .text-stone-700, .dark .label { color: #C9D1CD; }
+.dark .text-stone-800, .dark .text-ink { color: #E8ECE9; }
+.dark .text-brand { color: #6FCBA8; }
+.dark .bg-brand-soft { background-color: #1F3B32; }
+.dark .border-brand { border-color: #3C8F72; }
+.dark .btn-outline { background-color: #1B2120; color: #E1E6E3; border-color: #38423F; }
+.dark .btn-outline:hover { background-color: #2A322F; }
+.dark .btn-primary { background-color: #2C7A5F; }
+.dark .btn-primary:hover { background-color: #36906F; }
+.dark .input::placeholder, .dark ::placeholder { color: #75807B; }
+.dark .bg-amber-100 { background-color: #4A3A14; }
+.dark .text-amber-800 { color: #F3C97A; }
+.dark .bg-emerald-100, .dark .bg-emerald-50 { background-color: #17382D; }
+.dark .text-emerald-800 { color: #8FE0BE; }
+.dark .border-emerald-200 { border-color: #2A5A48; }
+.dark .bg-sky-100 { background-color: #17304A; }
+.dark .text-sky-800 { color: #9CCBF0; }
+.dark .bg-red-50, .dark .bg-red-100 { background-color: #3F1D1D; }
+.dark .text-red-700, .dark .text-red-800 { color: #F4A3A3; }
+.dark .border-red-200 { border-color: #6B2D2D; }
+.dark .bg-brand.text-white { background-color: #2C7A5F; }
